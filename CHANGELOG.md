@@ -5,6 +5,107 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-09-14
+
+### Added
+
+- **Exhaustion is a named failure class.** A usage cap, subscription
+  limit, rate limit or capped allowance on a model or an external lane is
+  the fourth cause in the failure taxonomy, distinct from harness, prompt
+  and capability failure. It is never a reason to escalate the tier: the
+  work keeps its tier need and its budget, a substitute is not a
+  promotion, and the exhausted model or lane is closed for its reset
+  window — the adaptation protocol's collapse applies but never into T4
+  (a refused spawn is not a failed T3 attempt, so a capped T3 sends its
+  work to T2 at a high effort dial where the work permits, else to the
+  terminal state with the reset time; only the user can open T4). It is
+  never retried inside the window and never dodged with a second account,
+  login, key or credential set on the same provider (providers' terms
+  commonly forbid it; a plan upgrade is the user's call — another
+  provider's lane is a fallback, not a dodge). The substitution is said to
+  the user in one line. A refused spawn spends no work attempt and opens
+  no gate; refusals have their own cap of 2 per task, so a short rate
+  limit cannot loop through cap, fallback, return and cap again; when the
+  environment's own subagents are closed too, the task is terminal, not a
+  second pass through the lanes. Rationale: v1.4.1 could only read a limit
+  message as a harness failure, whose recovery (retry, headless re-run,
+  inline) spends more calls against a dead quota, or as a capability
+  failure, which escalates the tier for nothing.
+- **Lanes before tiers.** Where the environment defines external agent
+  lanes and a delegation document, labor goes first to the lane that fits;
+  the fallback order for an exhausted lane comes from that document and
+  ends at the environment's own subagents, routed by this tier table. The
+  section is a pointer, not a copy: no provider names, no CLI flags, and
+  it is skipped where no lanes exist.
+- **Workflow stages.** When a workflow script sets `model` and `effort`
+  per stage, each stage is routed like a delegation: both set explicitly
+  on every stage, mechanical fan-out stages at T1 / low, judge and verify
+  stages sized by consequence with a verifier that is never the stage's
+  author, the top tier only where its T4 gate holds and budgeted as a
+  scarce lane (one stage's hard core, never a fan-out), the attempt
+  budget's numbers as the literal bounds of any retry loop, and a failed
+  or fallen-back stage flagged to the stages downstream, never passed on
+  as if complete. Sizing itself points at the existing table and dial
+  rather than restating them.
+- Quiz questions (p)–(s): a capped T3 on unknown-cause debugging
+  (exhaustion, not capability failure, and never a T4 retry), an
+  exhausted lane's fallback and one-line notice, mechanical vs verify
+  stage routing in a workflow, and the no-second-account rule, with
+  expected answers in the README.
+
+### Changed
+
+- Adaptation protocol, model removed: "T3 gone → T4 for genuinely hard
+  work" now says the collapse sends hard work up and that a removal for
+  good — never a cap — is T4's gate for that work; routing rule 2 names
+  that one other way through the gate so the gate text and the collapse
+  agree. A low-tier quiz run on v1.4.1 had answered (e) with T2 on a
+  "nearest neighbor" reading. The collapse's end is now explicit: no model
+  left is the inert case.
+- Adaptation protocol, alias rejected: a rejection with limit or quota
+  text is exhaustion — same fallback, no table edit — stated as its own
+  sentence so a temporary limit never rewrites the tier table.
+- Attempt budget rule 1 and terminal state: spawns refused for exhaustion
+  have their own cap of 2 per task (like harness retries), and "nothing
+  open can do the work" is a terminal-state trigger with the reset time.
+- Checkpoint rule 5 keeps its explicit accounting: one verifier spawn per
+  trigger, each trigger with its own 2 verify → fix → re-verify cycles,
+  and the path on failure is named as attempt budget rule 4's.
+- Adaptation protocol, one model available: every tier maps to that one
+  alias and delegation continues through it; one alias is not the inert
+  case. The same run had answered (k) with "inline".
+- Cooperation rule 2 and the delegated-prompt template: the hand-off brief
+  carries the success criterion. The same run had omitted it in (j).
+- Effort dial: effort is set explicitly on every spawn that takes it
+  unless the agent definition pins its own (an omitted value inherits a
+  session default that may be wrong for the stage); positions above high,
+  where a dial has them, are the last rungs before a tier jump, never a
+  default. The delegated-prompt template states the same exception.
+- Routing rule 5: the overhead line fires whenever the main model sits
+  above the tier the work needs, not only when it is the top tier; a
+  single direct lookup is inline, a search across a repo is T1.
+- Upward escalation: the main loop never delegates its way around its own
+  ceiling; handing that step — main-loop work, not a delegable subtask —
+  to a higher-tier or higher-effort agent is the same promotion by proxy.
+- T4 row: a capped T4 allowance goes to the hard core of a task, not the
+  whole build, unless the user asks for that. Harness failure now excludes
+  replies that name a limit (those are exhaustion).
+- Frontmatter description also triggers on workflow-stage choices and on a
+  usage cap, rate limit or subscription limit.
+- README: intro, table of contents, how-it-works, usage examples,
+  customization and expected quiz answers updated for the new rules.
+
+### Verified
+
+- `node .github/scripts/validate.mjs`: all checks passed.
+- Quiz gate on a low-tier model against the final v1.5.0 text, three
+  runs: 19/19, 19/19, 19/19. The same harness on v1.4.1 with the extended
+  quiz answered (k) with "inline", omitted the success criterion in (j),
+  and read the usage-limit reply in (p) as a policy block. A review probe
+  of the first v1.5.0 draft had sent a capped T3 to the top tier; the
+  final text answers (p) with T2 at high effort or the terminal state in
+  every run.
+
 ## [1.4.1] - 2026-07-15
 
 ### Changed
@@ -295,6 +396,7 @@ defects at the seams of the fixes, also closed before release:
 - npm postinstall installer (`bin/install.mjs`), Claude Code plugin marketplace
   manifest, and full repository documentation.
 
+[1.5.0]: https://github.com/ojesusmp/model-effort-router/releases/tag/v1.5.0
 [1.4.1]: https://github.com/ojesusmp/model-effort-router/releases/tag/v1.4.1
 [1.4.0]: https://github.com/ojesusmp/model-effort-router/releases/tag/v1.4.0
 [1.3.1]: https://github.com/ojesusmp/model-effort-router/releases/tag/v1.3.1

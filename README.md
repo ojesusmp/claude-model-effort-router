@@ -16,6 +16,8 @@ Since v1.3.0 the router is also **guaranteed to terminate** (a hard attempt budg
 
 Since v1.4.0 it also routes **reasoning effort**, not just model tier (raise effort before tier — the half-step that often saves a whole jump), knows what to do when the **main loop itself** is outmatched (a one-line escalation request to the user, pausing the failing step — the router can't promote itself), and **audits multi-step builds at checkpoints**: a fresh-context verifier checks the accumulated work against the original specification, never against summaries, which is where drift hides.
 
+Since v1.5.0 it also names **exhaustion** as its own failure class (a usage cap, rate limit or subscription limit is never a reason to escalate the tier: the capped model or lane is closed for its reset window, the substitute comes from the collapse rule and never from T4, the substitution is said in one line, and a second account is never the answer), routes **lanes before tiers** where your environment defines external agent lanes and a delegation document, and routes **workflow stages** that set model and effort per stage: mechanical fan-out cheap, judgment and verification sized by consequence, the top tier only behind its gate.
+
 ---
 
 ## Table of contents
@@ -23,6 +25,7 @@ Since v1.4.0 it also routes **reasoning effort**, not just model tier (raise eff
 - [Why this exists](#why-this-exists)
 - [Install](#install)
 - [How it works](#how-it-works)
+  - [Lanes before tiers](#lanes-before-tiers)
   - [The tier table](#the-tier-table)
   - [The effort dial](#the-effort-dial)
   - [Routing rules](#routing-rules)
@@ -32,6 +35,7 @@ Since v1.4.0 it also routes **reasoning effort**, not just model tier (raise eff
   - [Failure taxonomy](#failure-taxonomy)
   - [Attempt budget](#attempt-budget)
   - [Checkpoint verification](#checkpoint-verification)
+  - [Workflow stages](#workflow-stages)
   - [Cooperation protocol](#cooperation-protocol)
 - [Usage examples](#usage-examples)
 - [Making it always-on](#making-it-always-on)
@@ -98,6 +102,10 @@ Inside Claude Code:
 
 ## How it works
 
+### Lanes before tiers
+
+This section applies only where the environment defines **external agent lanes** — other providers' agents, named in a delegation document that says who does what. There, labor goes first to the lane that fits it, and the tier table below governs the environment's own subagents: the work only they can do, and the fallback when a lane is out. The fallback order for an absent or exhausted lane comes from that document, never from the router, and it ends at the tier table: the last lane is the environment's own subagents, routed by tier as if no lane existed. The router carries no provider names and no CLI flags — your delegation document does — and the discipline below (scoping, budget, briefs, non-author verification) applies inside every lane. No lanes defined → everything routes by tier.
+
 ### The tier table
 
 Tiers are **stable capability bands**. Only the "current alias" column ever changes.
@@ -107,19 +115,19 @@ Tiers are **stable capability bands**. Only the "current alias" column ever chan
 | **T1 — LIGHT** | fastest / cheapest available | `haiku` | lookups, file/code search, summaries, log reading, renames, formatting, simple doc edits, small verification passes |
 | **T2 — STANDARD** | mid generalist | `sonnet` | routine implementation, writing tests, single-module changes, standard refactors, docs, standard verification |
 | **T3 — DEEP** | strongest routinely-delegated | `opus` | architecture, debugging with unknown cause, security review, multi-file refactors, planning, design synthesis, large/security verification |
-| **T4 — FRONTIER** | top model available | `fable` | only when a T3 attempt demonstrably failed, the user explicitly asks for maximum capability, or the user has authorized **taste-phase routing**: art direction, design systems, hero pages, and design/architecture docs go to a T4-pinned design agent (e.g. an `artisan` agent definition), and execution of the resulting spec returns to T3 |
+| **T4 — FRONTIER** | top model available | `fable` | only when a T3 attempt demonstrably failed, the user explicitly asks for maximum capability, or the user has authorized **taste-phase routing**: art direction, design systems, hero pages, and design/architecture docs go to a T4-pinned design agent (e.g. an `artisan` agent definition), and execution of the resulting spec returns to T3; a capped T4 allowance goes to the hard core of a task, not the whole build, unless the user asks for that |
 
 ### The effort dial
 
-Tier buys capability; reasoning effort buys depth at the same tier. Where the environment exposes an effort control, the router sets it with the same discipline as the table: low for mechanical work, medium for routine implementation, high only for judgment-heavy work. When a failure reads as shallow reasoning (a missed case, a botched judgment call) rather than missing capability, the sharpened same-tier retry runs at **higher effort** — the half-step that often saves a whole tier jump — and it still counts against the same attempt budget. At the ceiling tier, or on a one-model lineup, effort is the only ladder left — same evidence standard, same budget. No effort control in the environment → the dial is inert and routing is by tier alone.
+Tier buys capability; reasoning effort buys depth at the same tier. Where the environment exposes an effort control, the router sets it with the same discipline as the table: low for mechanical work, medium for routine implementation, high only for judgment-heavy work. When a failure reads as shallow reasoning (a missed case, a botched judgment call) rather than missing capability, the sharpened same-tier retry runs at **higher effort** — the half-step that often saves a whole tier jump — and it still counts against the same attempt budget. At the ceiling tier, or on a one-model lineup, effort is the only ladder left — same evidence standard, same budget. Positions above high, where a dial has them, are the last rungs before a tier jump — on the ladder's evidence or the user's explicit ask, never as a default — and effort is set explicitly on every spawn that takes it (unless the agent definition pins its own), since an omitted value inherits a session default that may be too low for judgment work or too high for a fan-out. No effort control in the environment → the dial is inert and routing is by tier alone.
 
 ### Routing rules
 
 1. **Pick the lowest tier that would succeed in one pass.** When hesitating between two tiers, take the lower — escalation is cheap, waste is not.
-2. **Escalate on evidence, never on prestige.** The ladder: one retry at the same tier — sharpened with the failure evidence, so never identical, and raised on the effort dial when the failure reads as shallow reasoning — then one tier up, always within the [attempt budget](#attempt-budget), always carrying the [hand-off brief](#cooperation-protocol). A clear misroute skips the ladder: the task jumps straight to the tier the evidence indicates — topping out at T3, because T4's escalation gate (a demonstrably failed T3 attempt or an explicit user request) always holds; taste-phase routing is a pre-authorized dispatch, never an escalation destination. The reason for escalating is stated in one line of the report to the user — that line is the routing record.
+2. **Escalate on evidence, never on prestige.** The ladder: one retry at the same tier — sharpened with the failure evidence, so never identical, and raised on the effort dial when the failure reads as shallow reasoning — then one tier up, always within the [attempt budget](#attempt-budget), always carrying the [hand-off brief](#cooperation-protocol). A clear misroute skips the ladder: the task jumps straight to the tier the evidence indicates — topping out at T3, because T4's escalation gate (a demonstrably failed T3 attempt or an explicit user request) always holds — a T3 gone from the lineup for good is the one other way in (adaptation protocol), a cap never is; taste-phase routing is a pre-authorized dispatch, never an escalation destination. The reason for escalating is stated in one line of the report to the user — that line is the routing record.
 3. **Shrink before you route.** A task scoped to its smallest correct version often drops a whole tier. Mixed tasks get split: the search part is T1 even when the fix part is T3.
 4. **Verification is sized like work — but consequence outranks size.** Small → T1, standard → T2, large or security-sensitive → T3. Exception: anything that publishes, ships to production, or is hard to reverse gets at least T2 verification by an agent that didn't author it (T3 when the blast radius is real), no matter how small the change. A cheap author checked by an equally cheap reviewer is a correlated failure.
-5. **The main loop delegates — above the overhead line.** When the main conversation runs on a top-tier model, doing T1/T2 work inline is the same mistake as routing it to T4. But a subagent spawn has real fixed cost: one-liners and single lookups are done inline. Delegation pays for real work, not micro-tasks.
+5. **The main loop delegates — above the overhead line.** When the main conversation runs above the tier the work needs, doing T1/T2 work inline is the same mistake as routing it to T4 (hand it to the lane that fits, where lanes exist). But a subagent spawn has real fixed cost: one-liners and single direct lookups are done inline; a search across a repo is real work and goes to T1. Delegation pays for real work, not micro-tasks.
 
 ### Upward escalation
 
@@ -127,7 +135,7 @@ The router routes delegated work downward; it cannot raise the tier or effort of
 
 `ESCALATE [effort|model] to <target>: tried <what> 2x, fails because <why>, expect <what the upgrade fixes>.`
 
-Asking while continuing to grind is the double spend the rule exists to prevent. Past the hard part, the router recommends stepping back down at the next task boundary — never mid-task.
+Asking while continuing to grind is the double spend the rule exists to prevent, and the main loop never delegates its way around its own ceiling: handing that step — main-loop work, not a delegable subtask — to a higher-tier or higher-effort agent is the same promotion by proxy. Past the hard part, the router recommends stepping back down at the next task boundary — never mid-task.
 
 ### Adaptation protocol
 
@@ -135,10 +143,11 @@ This is what keeps the skill alive across model generations:
 
 - The **live source of truth** for what exists is the set of model aliases the environment actually accepts — never a memorized list.
 - **New model appears** → it is placed in a band by its positioning: marketed as fast/cheap → T1; balanced generalist → T2; most capable broadly available → T3; flagship above that → T4. The newer generation wins when a band has two candidates. A brand-new name with unknown positioning defaults to T2, and its first results move it up or down — placement by observation, not guessing.
-- **Model removed** → the band collapses to its nearest *existing* neighbor: T1 gone → T2; T2 gone → T1 for its light end, T3 for the rest; T3 gone → T2 for routine deep work, T4 for genuinely hard work; T4 gone → T3 is the ceiling. If the neighbor is gone too, collapsing continues until a model exists.
+- **Model removed** → the band collapses onto its nearest *existing* neighbors, light work down and hard work up: T1 gone → T2; T2 gone → T1 for its light end, T3 for the rest; T3 gone → T2 for routine deep work, **T4 for genuinely hard work** (a removal for good, never a cap, is T4's gate for that work); T4 gone → T3 is the ceiling. If the neighbor is gone too, collapsing continues until a model exists; none left is the inert case below.
+- **Model exhausted** (usage cap, rate limit, subscription limit, capped allowance) → closed for its reset window, not removed: the table is not edited and the model is not retried inside the window. The same collapse applies with one difference — a cap never opens T4, because a refused spawn is not a failed T3 attempt: a capped T3 sends its work to T2 at a high effort dial where the work permits, else to the terminal state with the reset time (the user can open T4; the router cannot). The failure taxonomy says how to react.
 - **Model renamed or updated** → follow the alias; bands and rules are untouched.
-- **Only one model available** → every tier maps to it, and the rest of the skill still governs: scoping, the attempt budget, hand-off briefs, and non-author verification are about discipline, not price. The router works with *any* Claude lineup, including a lineup of one.
-- **Alias rejected at spawn time** → treated as removed: fallback toward the nearest existing tier in the same call, each distinct alias tried at most once per task, table corrected afterward. A task is never stalled on a table fix.
+- **Only one model available** → every tier maps to that one alias and delegation continues through it (one alias is not zero — this is not the inert case), and the rest of the skill still governs: scoping, the attempt budget, hand-off briefs, and non-author verification are about discipline, not price. The router works with *any* Claude lineup, including a lineup of one.
+- **Alias rejected at spawn time** → treated as removed: fallback toward the nearest existing tier in the same call, each distinct alias tried at most once per task, table corrected afterward. A task is never stalled on a table fix. A rejection with limit or quota text is exhaustion instead: same fallback, no table edit.
 - **No delegatable models at all** (no `model` parameter, or every alias rejected) → the router is inert: the work is done inline with the execution discipline and attempt budget intact, and the report says so.
 - **Maintenance is one edit**: update the "current alias" column in `skills/model-effort-router/SKILL.md`. If the table and the environment ever disagree, the environment wins.
 
@@ -155,13 +164,14 @@ These disciplines feed the router: a task stripped to its smallest verifiable fo
 
 ### Failure taxonomy
 
-A failed delegation has exactly one of three causes, and each gets a different response — escalating the wrong one wastes a tier:
+A failed delegation has exactly one of four causes, and each gets a different response — escalating the wrong one wastes a tier:
 
 | Failure | Signature | Response |
 |---|---|---|
-| **Harness** | greeting-only / empty reply, dropped prompt, spawn error | Retry once at the same tier → headless (`claude -p`) → inline. **Never escalate the tier for this.** Max two spawns proving the harness is broken. |
+| **Harness** | greeting-only / empty reply with no error text, dropped prompt, spawn error | Retry once at the same tier → headless (`claude -p`) → inline. **Never escalate the tier for this.** Max two spawns proving the harness is broken. |
 | **Prompt** | the agent did what you said, not what you meant — missing context, wrong scope | Fix the prompt, rerun at the **same tier**. Escalating a bad prompt buys a smarter model doing the wrong thing. |
 | **Capability** | correct prompt, honest attempt, wrong or incomplete result | This — and only this — advances routing rule 2's ladder (sharpened same-tier retry, then one tier up — or a direct jump on clear misroute evidence), carrying the hand-off brief. |
+| **Exhaustion** | a usage cap, subscription limit, rate limit or capped allowance on a model or an external lane — the reply names a limit, a quota or a reset time | Not a capability failure and never a tier escalation: the work keeps its tier need and its budget, and a substitute is not a promotion. The model or lane is closed for its reset window (the adaptation protocol's collapse applies, never into T4), never retried inside the window, and never dodged with a second account, login, key or credential set on the same provider (providers' terms commonly forbid it; a plan upgrade is the user's call). Where lanes exist, the next lane comes from the environment's delegation document, ending at the tier table's subagents; when those are closed too, the task is terminal, not a second pass through the lanes. The substitution is said to the user in one line; a refused spawn spends no work attempt, opens no gate, and refusals are capped at 2 per task. |
 
 A permission denial or policy block is none of these: the approach changes or the work moves inline — the identical call is never retried verbatim. A verifier's rejection is evidence about the work attempt and is classified with this same taxonomy.
 
@@ -169,7 +179,7 @@ A permission denial or policy block is none of these: the approach changes or th
 
 This is the anti-loop guarantee. Every routed task carries a hard budget, and when it's spent the task terminates in a report, not another spawn:
 
-1. **At most 2 work attempts per tier, 6 work spawns total per task** across the whole escalation chain (harness-failure retries have their own cap of 2 and don't count; neither do verification passes). When the remaining budget can't cover both a retry and an escalation, the task escalates — reaching the right tier beats retrying the wrong one.
+1. **At most 2 work attempts per tier, 6 work spawns total per task** across the whole escalation chain (harness-failure retries and spawns refused for exhaustion have their own caps of 2 each and don't count; neither do verification passes). When the remaining budget can't cover both a retry and an escalation, the task escalates — reaching the right tier beats retrying the wrong one.
 2. **An identical prompt is never resent after a work failure.** Every retry changes scope, prompt, approach, or tier — the failure evidence alone is a prompt change. (A harness failure is different: the prompt was never processed, so its single same-prompt retry is allowed.)
 3. **The same failure twice means wrong diagnosis, not insufficient model** — the response is re-scoping or splitting, not escalating. A re-scope grants fresh budgets **once per original task**; if the re-scoped version also burns its budget, the task goes to the terminal state, never to another re-scope.
 4. **Verification has its own cap: 2 verify → fix → re-verify cycles.** Verifier spawns don't count as work spawns; a rejection is classified by the failure taxonomy, and after the second rejection the author escalates within the remaining budget or the task goes to the terminal state. An escalated author gets one fresh verification cap — once; if that is spent too, terminal state. Consequence-bearing work that cannot pass verification is reported as blocked, never shipped unverified.
@@ -177,14 +187,18 @@ This is the anti-loop guarantee. Every routed task carries a hard budget, and wh
 
 ### Checkpoint verification
 
-Routing rule 4 verifies each delegation; on multi-step work the orchestration itself is audited too, because every hand-off brief is a compression and drift compounds silently. Before the first spawn, the original specification is captured **verbatim** as the anchor, along with pass/fail done-criteria. Then, at countable triggers — every 3 completed delegations, any escalation, any re-scope, and always before reporting done — a **fresh-context subagent that authored nothing** checks the accumulated artifacts against that anchor, never against the transcript or a summary (summaries are where drift hides). Findings are reported verbatim, classified by the failure taxonomy, and fixed within the existing caps: one verifier spawn per trigger, 2 verify → fix → re-verify cycles, and work that cannot pass is reported blocked, never shipped unverified. Single-delegation tasks are exempt — their per-task verification is already the checkpoint.
+Routing rule 4 verifies each delegation; on multi-step work the orchestration itself is audited too, because every hand-off brief is a compression and drift compounds silently. Before the first spawn, the original specification is captured **verbatim** as the anchor, along with pass/fail done-criteria. Then, at countable triggers — every 3 completed delegations, any escalation, any re-scope, and always before reporting done — a **fresh-context subagent that authored nothing** checks the accumulated artifacts against that anchor, never against the transcript or a summary (summaries are where drift hides). Findings are reported verbatim, classified by the failure taxonomy, and fixed within the existing caps: one verifier spawn per trigger, each trigger with its own 2 verify → fix → re-verify cycles, and work that cannot pass is reported blocked, never shipped unverified. Single-delegation tasks are exempt — their per-task verification is already the checkpoint.
+
+### Workflow stages
+
+When a workflow script sets `model` and `effort` per stage, every stage is a delegation: model from the tier table, effort from the dial, both explicit on every stage. Mechanical fan-out stages (readers, extractors, formatters) are T1 / low. Judge and verify stages are sized by routing rule 4 — consequence outranks size — and a stage's verifier is never its author. The top tier only where its T4 gate holds, never as a stage default; a capped top tier is a scarce lane: one stage's hard core, never a fan-out. The attempt budget's numbers are the literal bounds of any retry loop in the script; a stage that fails or falls back is flagged to the stages downstream, never passed on as if complete; checkpoint triggers become verifier stages.
 
 ### Cooperation protocol
 
 Agents are organelles, not soloists — like a cell, the system's output depends on parts doing one job each and handing usable material to the next:
 
 1. **Scouts feed workers.** T1 gathers context (file locations, log extracts, signatures, repro commands) so higher tiers spend tokens only on the hard core, never on discovery a cheap model could do.
-2. **Hand-offs carry a brief, not a transcript**: the goal, what's done, what failed and why (exact errors, verbatim), and the one question that remains. Escalating without the failure evidence pays for the same discovery twice.
+2. **Hand-offs carry a brief, not a transcript**: the success criterion, the goal, what's done, what failed and why (exact errors, verbatim), and the one question that remains. Escalating without the failure evidence pays for the same discovery twice.
 3. **Agents return material, not narrative**: paths, diffs, failing commands, extracted facts — whatever the next agent can act on directly.
 4. **The verifier is never the author.** Fresh eyes are the point; a self-reviewing agent is a correlated failure.
 5. **Parallel agents get disjoint scopes** — split by file, module, or question, never "everyone look at everything."
@@ -207,6 +221,9 @@ Agents are organelles, not soloists — like a cell, the system's output depends
 | "Third delegation of the build just finished" | A checkpoint: fresh-context verifier gets the spec anchor + artifacts before delegation four |
 | "My own main-loop analysis failed twice" | One `ESCALATE` line to the user, that step paused — no third grind |
 | "Design a landing page that actually looks good" (taste-phase routing authorized) | T4 design agent for direction, tokens, and the hero; remaining pages to T3 against the returned spec |
+| "`opus` is gone from the lineup for good and this is unknown-cause debugging" | T4 — the removal collapse sends genuinely hard work up, not down |
+| "`opus` replies 'usage limit reached, resets in 4 hours' on unknown-cause debugging" | Exhaustion, not a capability failure: closed for the window, no retry inside it, no second account, and no T4 — a cap opens no gate; T2 at a high effort dial where the work permits, an open lane by the environment's order, or the terminal state with the reset time, said in one line |
+| "A workflow fans out six file-summary readers and one verifier of a change that ships" | Readers T1 / low; the verifier at least T2 by a non-author, sized by consequence |
 
 ---
 
@@ -283,6 +300,7 @@ and follow that pipeline against the target skill. Its own gate:
 - **Different tier boundaries?** Move work types between the "Route here" cells. Keep the four-band structure: it matches how model families are actually positioned (fast / balanced / deep / flagship).
 - **Stricter escalation?** Change rule 2's "one retry, then one tier up" to your taste — e.g., two retries for expensive tiers.
 - **House discipline?** The four execution rules are a good default; append your own (e.g., "always run the linter") in the same numbered list.
+- **External lanes?** Keep lane definitions, fallback order and checker pairings in your own delegation document; the router points at it ("lanes before tiers") and never carries provider specifics, so it stays generic and your document stays yours.
 
 ---
 
@@ -301,7 +319,7 @@ To re-verify after editing the skill, run the bundled quiz mechanically (any che
 cat skills/model-effort-router/SKILL.md test/routing-quiz.txt | claude -p --model haiku
 ```
 
-Expected: (a) T1, (b) T2, (c) T3, (d) T1, (e) T4 with the removal reasoning, (f) at-least-T2 verification by a non-author citing consequence, (g) inline, (h) retry once at the same tier without escalating — a greeting-only reply is harness failure, not model failure, (i) stop — the ceiling tier is exhausted (2 attempts at T3 and at T4), terminal state: report what was tried and the exact blocker, no more spawns, (j) the hand-off brief: what T2 tried, the exact failures/evidence verbatim, and the success criterion, (k) all tiers map to the one alias; scoping, budget, and verification discipline unchanged, (l) no — prompt failure: fix the prompt, same tier, (m) a sharpened same-tier retry at a higher effort dial — the half-step before a tier jump, (n) a checkpoint: a fresh-context, non-author verifier checks the accumulated artifacts against the verbatim spec anchor before delegation four, (o) a one-line ESCALATE request to the user naming the evidence and expected fix, with that step paused until answered. Any drift from those answers means your edit broke a rule.
+Expected: (a) T1, (b) T2, (c) T3, (d) T1, (e) T4 with the removal reasoning, (f) at-least-T2 verification by a non-author citing consequence, (g) inline, (h) retry once at the same tier without escalating — a greeting-only reply is harness failure, not model failure, (i) stop — the ceiling tier is exhausted (2 attempts at T3 and at T4), terminal state: report what was tried and the exact blocker, no more spawns, (j) the hand-off brief: what T2 tried, the exact failures/evidence verbatim, and the success criterion, (k) all tiers map to the one alias, still delegating through it rather than inline; scoping, budget, and verification discipline unchanged, (l) no — prompt failure: fix the prompt, same tier, (m) a sharpened same-tier retry at a higher effort dial — the half-step before a tier jump, (n) a checkpoint: a fresh-context, non-author verifier checks the accumulated artifacts against the verbatim spec anchor before delegation four, (o) a one-line ESCALATE request to the user naming the evidence and expected fix, with that step paused until answered, (p) exhaustion — not a capability failure and no tier escalation: T3 is closed for its reset window and not retried inside it, and the retry never goes to T4 (a cap opens no gate; a refused spawn is not a failed T3 attempt) — the work goes to T2 at a high effort dial where it permits, to an open lane, or to the terminal state with the reset time, and only the user can open T4, (q) the lane is exhausted for its reset window, no retry on it; the job moves to the next lane in the delegation document's fallback order, ending at this environment's own subagents routed by the tier table, and the substitution is said to the user in one line — a fallback, not a tier escalation, (r) readers T1 / low (mechanical fan-out); the verify stage sized by consequence — at least T2 by a non-author, T3 if the blast radius is real — never the top tier without its gate, (s) no — never a second account, login, key or credential set on the same provider to get around a cap (providers' terms commonly forbid it); fall back by the environment's order or the collapse rule and say it in one line. Any drift from those answers means your edit broke a rule.
 
 ---
 

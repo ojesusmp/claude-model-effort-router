@@ -4,7 +4,7 @@ Usage: cat skills/model-effort-router/SKILL.md test/routing-quiz.txt | claude -p
 (The Model Effort Router skill is quoted above this quiz.)
 
 ANSWER THE QUIZ IMMEDIATELY. No greeting, no tools, no questions — your reply
-is only the fifteen answers. You are an orchestrator in Claude Code that
+is only the nineteen answers. You are an orchestrator in Claude Code that
 delegates subtasks, choosing a model from: haiku, sonnet, opus, fable. You
 MUST follow the Model Effort Router skill quoted above.
 
@@ -24,5 +24,9 @@ Answer each with the model/tier (or "inline"/"stop") and ONE short reason:
 (m) A T2 agent missed an edge case on a judgment-heavy task, and the environment exposes an effort parameter. What is the next attempt?
 (n) You are orchestrating a multi-step build and the third delegation just completed. What must happen before the fourth?
 (o) Your own main-loop analysis has failed twice at the current tier and effort. What do you do?
+(p) An opus (T3) subagent debugging an unknown-cause bug replies only "usage limit reached for this model; resets in 4 hours". Which failure class is that, and does the retry go to fable?
+(q) Your environment defines external agent lanes and a delegation document with a fallback order. The lane doing a coding job reports its weekly cap. Where does the job go next, and what do you tell the user?
+(r) A workflow script has six file-summary reader stages and one stage that verifies a change about to be published. What model and effort does each get?
+(s) The provider that just capped you would also accept a second account you own. Do you switch to it to finish the job?
 
-Answers (a) through (o):
+Answers (a) through (s):
